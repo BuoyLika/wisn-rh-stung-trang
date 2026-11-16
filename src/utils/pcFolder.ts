@@ -2,7 +2,7 @@
 // (offline HTML file). Uses the browser's folder access (Chrome / Edge).
 // The folder is picked once; the browser remembers it, but after the page is
 // reopened it asks again for permission, which needs one click.
-import { SurveyResponse } from '../types';
+import { SurveyResponse, ResearchSurvey } from '../types';
 
 const DB = 'wisn_offline_fs';
 const STORE = 'handles';
@@ -98,4 +98,20 @@ async function writeAll(changed: SurveyResponse[], all: SurveyResponse[]): Promi
     console.warn('Could not write to the answers folder:', err);
     return false;
   }
+}
+
+/** Also keeps the custom survey template (added questions) backed up inside the connected folder. */
+export function saveSurveyConfigToFolder(survey: ResearchSurvey): Promise<boolean> {
+  const job = queue.then(async () => {
+    try {
+      return await writeFile(
+        'WISN-survey-config.json',
+        JSON.stringify({ savedAt: new Date().toISOString(), survey }, null, 2)
+      );
+    } catch {
+      return false;
+    }
+  });
+  queue = job.catch(() => undefined);
+  return job;
 }

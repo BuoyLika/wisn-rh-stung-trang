@@ -3,7 +3,7 @@ import { initialSampleSurvey, sampleMockResponses } from '../data/sampleSurvey';
 import { HO2Indicator, defaultHO2Indicators } from '../data/ho2WorkloadData';
 import { apiCall, ApiError } from './api';
 import { OFFLINE_MODE } from '../config';
-import { saveAnswersToFolder } from './pcFolder';
+import { saveAnswersToFolder, saveSurveyConfigToFolder } from './pcFolder';
 
 // All answers live in the Google Sheet (see apps-script/Code.gs).
 // This file keeps a copy on the device so the app works without internet:
@@ -178,7 +178,7 @@ const isCompleteSurvey = (s: any): boolean =>
   s.sections?.some((x: any) => x.id === 'sec-g0-director') &&
   s.sections?.some((x: any) => x.id === 'sec-g-opd-obgyn') &&
   s.sections?.some((x: any) => x.id === 'sec-g-eye') &&
-  (s.questions?.length || 0) >= initialSampleSurvey.questions.length;
+  (s.questions?.length || 0) >= 200;
 
 export const getSavedSurvey = (): ResearchSurvey => {
   const parsed = readJson<ResearchSurvey | null>(SURVEY_STORAGE_KEY, null);
@@ -189,7 +189,12 @@ export const getSavedSurvey = (): ResearchSurvey => {
   return parsed as ResearchSurvey;
 };
 
-export const saveSurvey = (survey: ResearchSurvey): void => writeJson(SURVEY_STORAGE_KEY, survey);
+export const saveSurvey = (survey: ResearchSurvey): void => {
+  writeJson(SURVEY_STORAGE_KEY, survey);
+  if (OFFLINE_MODE) {
+    saveSurveyConfigToFolder(survey).catch(() => { /* no folder */ });
+  }
+};
 
 export const resetSurveyToDefault = (): ResearchSurvey => {
   removeKey(SURVEY_STORAGE_KEY);
@@ -357,16 +362,21 @@ const setOutbox = (list: SurveyResponse[]) => uid() && writeJson(outboxKey(uid()
 const getCache = (): SurveyResponse[] => (uid() ? readJson<SurveyResponse[]>(cacheKey(uid()), []) : []);
 const setCache = (list: SurveyResponse[]) => uid() && writeJson(cacheKey(uid()), list);
 
-const SEEDED_FLAG_KEY = 'wisn_old_data_seeded_v2';
+const SEEDED_FLAG_KEY = 'wisn_old_data_seeded_v3';
+const CLEARED_FLAG_KEY = 'wisn_user_cleared_all_v1';
 const LEGACY_KEYS = ['wisn_stung_trang_responses_v3', 'wisn_stung_trang_responses_v7', 'wisn_offline_answers_v1'];
 
 /**
  * Automatically imports & merges legacy local records + empirical Stung Trang Excel records
- * into the active cache on first run so zero historical interviews are ever lost.
+ * into the active cache on first run (or whenever local list is empty and not explicitly cleared).
  */
 const ensureOldDataMigrated = (): void => {
   try {
-    if (localStorage.getItem(SEEDED_FLAG_KEY) === '1') return;
+    const alreadySeeded = localStorage.getItem(SEEDED_FLAG_KEY) === '1';
+    const userCleared = localStorage.getItem(CLEARED_FLAG_KEY) === '1';
+    const currentList = OFFLINE_MODE ? offAnswers() : getCache();
+
+    if (alreadySeeded && (currentList.length > 0 || userCleared)) return;
 
     const mapById = new Map<string, SurveyResponse>();
     // 1. Seed with complete verified Excel interviews (001, 003, 004)
@@ -378,7 +388,6 @@ const ensureOldDataMigrated = (): void => {
       if (Array.isArray(legacyList)) {
         legacyList.forEach((r) => {
           if (r && r.id && typeof r.answers === 'object') {
-            // Keep newer user edits or non-sample legacy records
             if (!mapById.has(r.id) || Object.keys(r.answers).length > Object.keys(mapById.get(r.id)!.answers).length) {
               mapById.set(r.id, r);
             }
@@ -388,12 +397,10 @@ const ensureOldDataMigrated = (): void => {
     });
 
     if (OFFLINE_MODE) {
-      const existing = offAnswers();
-      existing.forEach((r) => mapById.set(r.id, r));
-      setOffAnswers([...mapById.values()]);
+      currentList.forEach((r) => mapById.set(r.id, r));
+      localStorage.setItem(OFF_ANSWERS, JSON.stringify([...mapById.values()]));
     } else {
-      const existingCache = getCache();
-      existingCache.forEach((r) => mapById.set(r.id, r));
+      currentList.forEach((r) => mapById.set(r.id, r));
       setCache([...mapById.values()]);
     }
 
@@ -401,6 +408,23 @@ const ensureOldDataMigrated = (): void => {
   } catch (err) {
     console.warn('Could not migrate legacy data:', err);
   }
+};
+
+/** Manually restore the 3 empirical Stung Trang interviews (001, 003, 004) alongside any existing data. */
+export const restoreStungTrangOldData = (): SurveyResponse[] => {
+  try { localStorage.removeItem(CLEARED_FLAG_KEY); } catch { /* ignore */ }
+  const current = OFFLINE_MODE ? offAnswers() : getCache();
+  const byId = new Map(current.map((r) => [r.id, r]));
+  sampleMockResponses.forEach((r) => {
+    if (!byId.has(r.id)) byId.set(r.id, r);
+  });
+  const list = [...byId.values()];
+  if (OFFLINE_MODE) {
+    setOffAnswers(list);
+  } else {
+    setCache(list);
+  }
+  return getSavedResponses();
 };
 
 export const getPendingCount = (): number => (OFFLINE_MODE ? offUnpublished().length : getOutbox().length);
@@ -555,6 +579,7 @@ export const deleteResponse = async (responseId: string): Promise<SurveyResponse
 
 /** Admin: moves every answer in the Sheet to its "Deleted" tab. */
 export const clearAllResponses = async (): Promise<SurveyResponse[]> => {
+  try { localStorage.setItem(CLEARED_FLAG_KEY, '1'); } catch { /* ignore */ }
   if (OFFLINE_MODE) {
     setOffAnswers([]);
     setOffPublished(new Set());

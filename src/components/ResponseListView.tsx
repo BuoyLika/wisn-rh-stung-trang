@@ -17,7 +17,8 @@ import {
   Stethoscope,
   Users2,
   FileCheck,
-  Tablet
+  Tablet,
+  RotateCcw
 } from 'lucide-react';
 import { calculateResponseTierBreakdown } from '../utils/wisnCalculations';
 
@@ -29,6 +30,7 @@ interface ResponseListViewProps {
   onUpdateResponse: (responseId: string, updated: Partial<SurveyResponse>) => void;
   currentUser?: UserAccount;
   onOpenSync?: () => void;
+  onRestoreOldData?: () => void;
 }
 
 export const ResponseListView: React.FC<ResponseListViewProps> = ({
@@ -39,6 +41,7 @@ export const ResponseListView: React.FC<ResponseListViewProps> = ({
   onUpdateResponse,
   currentUser,
   onOpenSync,
+  onRestoreOldData,
 }) => {
   const t = useTranslation(language);
   const [search, setSearch] = useState('');
@@ -93,7 +96,17 @@ export const ResponseListView: React.FC<ResponseListViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          {onRestoreOldData && responses.length < 3 && (
+            <button
+              onClick={onRestoreOldData}
+              className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition shadow-2xs shrink-0"
+              title="បញ្ចូលទិន្នន័យចាស់ទាំង ៣ ករណី (001, 003, 004)"
+            >
+              <RotateCcw className="w-4 h-4 text-amber-700" />
+              <span>ស្ដារទិន្នន័យចាស់ ៣ ករណី</span>
+            </button>
+          )}
           {onOpenSync && (
             <button
               onClick={onOpenSync}

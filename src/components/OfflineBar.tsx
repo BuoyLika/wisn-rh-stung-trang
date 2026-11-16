@@ -67,16 +67,18 @@ export const OfflineBar: React.FC<OfflineBarProps> = ({ language, responses, pen
         return {
           tone: 'bg-amber-50 border-amber-200 text-amber-900',
           icon: <FolderOpen className="w-4 h-4 text-amber-600 shrink-0" />,
-          text: km ? `ចុចដើម្បីអនុញ្ញាតឱ្យរក្សាទុកក្នុង Folder «${folder.name}» ម្តងទៀត` : `Click to allow saving into the folder "${folder.name}" again`,
-          button: km ? 'អនុញ្ញាត' : 'Allow',
-          pickNew: false,
+          text: km
+            ? `សូមជ្រើសរើស Folder លើកុំព្យូទ័រនេះសម្រាប់រក្សាទុកឯកសារ (Folder មុន៖ «${folder.name}»)`
+            : `Please choose a folder on this PC to store your files (previous: "${folder.name}")`,
+          button: km ? 'ជ្រើសរើស Folder ទុកឯកសារ' : 'Choose Folder',
+          pickNew: true,
         };
       case 'none':
         return {
           tone: 'bg-sky-50 border-sky-200 text-sky-900',
           icon: <FolderOpen className="w-4 h-4 text-sky-600 shrink-0" />,
           text: km ? 'ជ្រើស Folder លើកុំព្យូទ័រ ដើម្បីរក្សាទុកច្បាប់ចម្លងនៃចម្លើយនីមួយៗ (ការពារការបាត់បង់)' : 'Choose a folder on this PC to keep a file copy of every answer (safer)',
-          button: km ? 'ជ្រើស Folder' : 'Choose folder',
+          button: km ? 'ជ្រើសរើស Folder ទុកឯកសារ' : 'Choose Folder',
           pickNew: true,
         };
       default:

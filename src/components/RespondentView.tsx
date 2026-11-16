@@ -33,6 +33,7 @@ interface RespondentViewProps {
   onSubmit: (response: SurveyResponse) => void;
   onViewAnalytics: () => void;
   onResetSurvey?: () => void;
+  onSaveSurvey?: (updated: ResearchSurvey) => void;
   currentUser?: UserAccount;
 }
 
@@ -42,6 +43,7 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
   onSubmit,
   onViewAnalytics,
   onResetSurvey,
+  onSaveSurvey,
   currentUser,
 }) => {
   const t = useTranslation(language);
@@ -238,6 +240,58 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
 
   const handleRemoveCustomTask = (taskId: string) => {
     setCustomTasks((prev) => prev.filter((t) => t.id !== taskId));
+  };
+
+  // Permanently promote an inline custom activity into the survey template so it persists for future interviews
+  const handlePromoteCustomTaskToSurvey = (task: CustomTaskItem) => {
+    if (!task.name.trim()) {
+      alert('សូមវាយបញ្ចូលឈ្មោះសកម្មភាពការងារជាមុនសិន! (Please enter activity name first)');
+      return;
+    }
+    if (!onSaveSurvey) return;
+
+    const tierPrefix =
+      task.category === 'core'
+        ? '• (ការងារស្នូល)'
+        : task.category === 'cas'
+          ? '• (ការងារគាំទ្រ)'
+          : '• (ការងាររដ្ឋបាល)';
+    const unitLabel =
+      task.category === 'core'
+        ? 'នាទី/ករណី'
+        : task.period === 'Per Day'
+          ? 'នាទី/ថ្ងៃ'
+          : task.period === 'Per Week'
+            ? 'ម៉ោង/សប្តាហ៍'
+            : task.period === 'Per Month'
+              ? 'ម៉ោង/ខែ'
+              : 'ម៉ោង/ឆ្នាំ';
+
+    const newQId = `custom_q_${Date.now()}`;
+    const newQ: Question = {
+      id: newQId,
+      type: 'text',
+      titleKm: `${tierPrefix} ${task.name.trim()} (${unitLabel})`,
+      titleEn: `${task.category.toUpperCase()}: ${task.name.trim()}`,
+      activityType: task.category,
+      required: false,
+      category: activeSection.deptCode || 'General'
+    };
+
+    const updatedSurvey: ResearchSurvey = {
+      ...survey,
+      updatedAt: new Date().toISOString(),
+      questions: [...survey.questions, newQ],
+      sections: survey.sections.map((s) =>
+        s.id === activeSection.id ? { ...s, questionIds: [...s.questionIds, newQId] } : s
+      )
+    };
+
+    onSaveSurvey(updatedSurvey);
+    if (task.mins.trim()) {
+      handleInputChange(newQId, task.mins.trim());
+    }
+    handleRemoveCustomTask(task.id);
   };
 
   const validateCurrentSection = (): boolean => {
@@ -729,18 +783,31 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
                 key={task.id}
                 className="p-4 rounded-2xl bg-white border border-slate-200 space-y-3 shadow-sm animate-in fade-in"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-800">
                     #{tIdx + 1}. សកម្មភាពបន្ថែម
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveCustomTask(task.id)}
-                    className="text-slate-400 hover:text-rose-600 p-1"
-                    title="លុបសកម្មភាពនេះ"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {onSaveSurvey && (
+                      <button
+                        type="button"
+                        onClick={() => handlePromoteCustomTaskToSurvey(task)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold transition shadow-2xs"
+                        title="រក្សាទុកសកម្មភាពនេះចូលក្នុងទម្រង់សំណួរអចិន្ត្រៃយ៍សម្រាប់បុគ្គលិកក្រោយៗទៀត"
+                      >
+                        <Save className="w-3 h-3" />
+                        <span>រក្សាទុកចូលទម្រង់ (Save)</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCustomTask(task.id)}
+                      className="text-slate-400 hover:text-rose-600 p-1"
+                      title="លុបសកម្មភាពនេះ"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">

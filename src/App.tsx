@@ -22,6 +22,7 @@ import {
   queueOldLocalResponses,
   getOfflineProfile,
   setOfflineProfile,
+  restoreStungTrangOldData,
 } from './utils/storage';
 import { OFFLINE_MODE } from './config';
 import { OfflineBar } from './components/OfflineBar';
@@ -302,6 +303,7 @@ export const App: React.FC = () => {
             onSubmit={handleSubmitResponse}
             onViewAnalytics={() => setCurrentView('wisn_calculator')}
             onResetSurvey={handleRefreshSurvey}
+            onSaveSurvey={handleSaveSurvey}
             currentUser={currentUser || undefined}
           />
         )}
@@ -342,6 +344,10 @@ export const App: React.FC = () => {
             onDeleteResponse={handleDeleteResponse}
             currentUser={currentUser || undefined}
             onOpenSync={() => setIsSyncModalOpen(true)}
+            onRestoreOldData={() => {
+              setResponses(restoreStungTrangOldData());
+              setPending(getPendingCount());
+            }}
           />
         )}
       </main>
