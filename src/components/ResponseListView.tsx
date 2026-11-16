@@ -98,10 +98,10 @@ export const ResponseListView: React.FC<ResponseListViewProps> = ({
             <button
               onClick={onOpenSync}
               className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold transition shadow-2xs shrink-0"
-              title="បម្រុងទុក និងច្របាច់បញ្ចូលទិន្នន័យពី Tablet"
+              title="បម្រុងទុក និងនាំចូលទិន្នន័យចាស់ (.json / .xlsx)"
             >
               <Tablet className="w-4 h-4 text-teal-700" />
-              <span>Sync Tablet</span>
+              <span>Backup / Import</span>
             </button>
           )}
           <div className="relative w-full sm:w-72">

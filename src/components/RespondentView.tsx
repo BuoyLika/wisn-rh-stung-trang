@@ -3,7 +3,7 @@ import { ResearchSurvey, Language, SurveyResponse, CustomTaskItem, WisnActivityC
 import { useTranslation } from '../i18n/translations';
 import { wisnActivityDefinitions, ActivityDefinition } from '../data/wisnDefinitions';
 import { parseTimeToMinutes } from '../utils/wisnCalculations';
-import { newResponseId } from '../utils/storage';
+import { newResponseId, saveInterviewDraft, getInterviewDraft, clearInterviewDraft } from '../utils/storage';
 import { 
   CheckCircle2, 
   AlertCircle, 
@@ -23,7 +23,8 @@ import {
   Stethoscope, 
   Users2, 
   FileCheck,
-  Layers
+  Layers,
+  Save
 } from 'lucide-react';
 
 interface RespondentViewProps {
@@ -45,12 +46,7 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
 }) => {
   const t = useTranslation(language);
 
-  // States
-  const [started, setStarted] = useState(false);
-  const [consentAgreed, setConsentAgreed] = useState(false);
-  const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
-  const [activeTierTab, setActiveTierTab] = useState<'all' | 'core' | 'cas' | 'ias'>('all');
-  const [answers, setAnswers] = useState<Record<string, any>>({
+  const defaultAnswers = {
     interview_date: new Date().toISOString().split('T')[0],
     interviewer_id: currentUser?.interviewerCode || 'K001',
     awt_days_week: 5,
@@ -60,18 +56,43 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
     awt_sick_leave: 0,
     awt_special_leave: 0,
     awt_training_days: 3,
-  });
+  };
+
+  // Load any auto-saved draft from previous interrupted session
+  const initialDraft = React.useMemo(() => {
+    const d = getInterviewDraft();
+    if (!d) return null;
+    const hasProgress =
+      Boolean(d.answers?.staff_code) ||
+      Boolean(d.answers?.staff_name) ||
+      Boolean(d.answers?.cadre) ||
+      Boolean(d.answers?.primary_department) ||
+      (d.customTasks && d.customTasks.length > 0) ||
+      Object.keys(d.answers || {}).length > 9;
+    return hasProgress ? d : null;
+  }, []);
+
+  // States
+  const [started, setStarted] = useState(initialDraft ? initialDraft.started : false);
+  const [consentAgreed, setConsentAgreed] = useState(initialDraft ? initialDraft.consentAgreed : false);
+  const [currentSectionIndex, setCurrentSectionIndex] = useState(initialDraft ? initialDraft.currentSectionIndex : 0);
+  const [activeTierTab, setActiveTierTab] = useState<'all' | 'core' | 'cas' | 'ias'>('all');
+  const [answers, setAnswers] = useState<Record<string, any>>(
+    initialDraft ? { ...defaultAnswers, ...initialDraft.answers } : defaultAnswers
+  );
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(initialDraft ? initialDraft.savedAt : null);
+  const [restoredFromDraft, setRestoredFromDraft] = useState<boolean>(!!initialDraft);
 
   // Sync interviewer_id when currentUser changes
   useEffect(() => {
     if (currentUser?.interviewerCode) {
       setAnswers((prev) => ({
         ...prev,
-        interviewer_id: currentUser.interviewerCode
+        interviewer_id: prev.interviewer_id || currentUser.interviewerCode
       }));
     }
   }, [currentUser]);
-  const [customTasks, setCustomTasks] = useState<CustomTaskItem[]>([]);
+  const [customTasks, setCustomTasks] = useState<CustomTaskItem[]>(initialDraft ? initialDraft.customTasks || [] : []);
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   // required questions left empty when Next/Submit was pressed (shown above the buttons)
   const [missing, setMissing] = useState<Question[]>([]);
@@ -79,6 +100,34 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
   const [startTime, setStartTime] = useState<number>(Date.now());
   const [filterByDept, setFilterByDept] = useState(false);
   const [activeDef, setActiveDef] = useState<ActivityDefinition | null>(null);
+
+  // Auto-save draft whenever answers, customTasks, or navigation progress changes
+  useEffect(() => {
+    if (isSubmitted) return;
+    const hasData =
+      started ||
+      Boolean(answers.staff_code) ||
+      Boolean(answers.staff_name) ||
+      Boolean(answers.cadre) ||
+      customTasks.length > 0 ||
+      Object.keys(answers).length > 9;
+    if (!hasData) return;
+
+    const timer = setTimeout(() => {
+      const nowStr = new Date().toISOString();
+      saveInterviewDraft({
+        answers,
+        customTasks,
+        currentSectionIndex,
+        started,
+        consentAgreed,
+        savedAt: nowStr,
+      });
+      setLastSavedAt(nowStr);
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [answers, customTasks, currentSectionIndex, started, consentAgreed, isSubmitted]);
 
   useEffect(() => {
     if (started) {
@@ -101,6 +150,9 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
     if (sec.id === 'sec-staff-info') return true;
 
     // Smart filtering based on primary or secondary department
+    if (sec.deptCode === 'director') {
+      return primaryDept === 'Hospital Directorate' || answers['cadre'] === 'Hospital Director' || secondDept.includes('Hospital Directorate');
+    }
     if (sec.deptCode === 'opd_obgyn') {
       return primaryDept === 'OPD OB/GYN' || secondDept.includes('OPD OB/GYN');
     }
@@ -263,13 +315,17 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
     };
 
     onSubmit(responsePayload);
+    clearInterviewDraft();
+    setLastSavedAt(null);
+    setRestoredFromDraft(false);
     setIsSubmitted(true);
   };
 
   const handleRestart = () => {
+    clearInterviewDraft();
     setAnswers({
       interview_date: new Date().toISOString().split('T')[0],
-      interviewer_id: currentUser?.interviewerCode || '',
+      interviewer_id: currentUser?.interviewerCode || 'K001',
       awt_days_week: 5,
       awt_hours_day: 8,
       awt_annual_leave: 15,
@@ -284,6 +340,8 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
     setStarted(false);
     setCurrentSectionIndex(0);
     setConsentAgreed(false);
+    setLastSavedAt(null);
+    setRestoredFromDraft(false);
   };
 
   // Thank You Screen
@@ -747,13 +805,58 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6">
+      {/* Restored Auto-Saved Draft Banner */}
+      {restoredFromDraft && (
+        <div className="mb-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-sm animate-in fade-in">
+          <div className="flex items-start sm:items-center gap-2 text-emerald-950 font-semibold">
+            <Save className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5 sm:mt-0" />
+            <span>
+              ប្រព័ន្ធបានស្តារទិន្នន័យសម្ភាសន៍មិនទាន់បញ្ជូនដោយស្វ័យប្រវត្តិ (Draft restored
+              {answers.staff_code ? ` — Staff ID: ${answers.staff_code}` : ''})។
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (confirm('តើអ្នកពិតជាចង់លុបសេចក្តីព្រាងចាស់ ហើយចាប់ផ្តើមសម្ភាសន៍ថ្មីមែនទេ? (Discard draft & start fresh)')) {
+                  handleRestart();
+                }
+              }}
+              className="px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 font-bold text-[11px] transition"
+            >
+              លុបព្រាង &amp; ចាប់ផ្តើមថ្មី
+            </button>
+            <button
+              type="button"
+              onClick={() => setRestoredFromDraft(false)}
+              className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-100"
+              title="បិទការជូនដំណឹង"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Sticky Progress Header & Department Filter Switch */}
       <div className="bg-white/95 backdrop-blur rounded-2xl p-4 shadow-sm border border-slate-200 mb-6 sticky top-20 z-20 space-y-3">
-        <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
+        <div className="flex items-center justify-between text-xs font-semibold text-slate-600 gap-2">
           <span>
             ផ្នែកទី {currentSectionIndex + 1} នៃ {visibleSections.length}
           </span>
-          <span className="text-teal-700 font-bold">{progressPercent}% Completed</span>
+
+          <div className="flex items-center gap-3">
+            {lastSavedAt && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full">
+                <Save className="w-3 h-3" />
+                <span>
+                  Auto-saved {new Date(lastSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                </span>
+              </span>
+            )}
+            <span className="text-teal-700 font-bold">{progressPercent}% Completed</span>
+          </div>
         </div>
         <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
           <div
@@ -779,7 +882,7 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
                   setCurrentSectionIndex(idx);
                 }
               }}
-              className="px-3 py-1.5 rounded-xl border border-teal-300 bg-teal-50/70 text-xs font-extrabold text-teal-950 focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-sm"
+              className="px-3 py-1.5 rounded-xl border border-teal-300 bg-teal-50/70 text-xs font-extrabold text-teal-950 focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-sm max-w-[260px] sm:max-w-xs"
             >
               {visibleSections.map((sec, sIdx) => (
                 <option key={sec.id} value={sec.id}>
@@ -792,7 +895,7 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  if (confirm('តើអ្នកពិតជាចង់ទាញយកកម្រងសំណួរចុងក្រោយ (Sync 212 questions) ឡើងវិញមែនទេ?')) {
+                  if (confirm(`តើអ្នកពិតជាចង់ទាញយកកម្រងសំណួរចុងក្រោយ (Sync ${survey.questions.length} items) ឡើងវិញមែនទេ?`)) {
                     onResetSurvey();
                   }
                 }}
@@ -810,7 +913,7 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 text-xs">
           {visibleSections.map((sec, sIdx) => {
             const isActive = currentSectionIndex === sIdx;
-            const isNew = sec.id === 'sec-g-opd-obgyn' || sec.id === 'sec-g-eye';
+            const isNew = sec.id === 'sec-g0-director' || sec.id === 'sec-g-opd-obgyn' || sec.id === 'sec-g-eye';
             return (
               <button
                 key={sec.id}

@@ -1,4 +1,4 @@
-import { ResearchSurvey, SurveyResponse, UserAccount, MergeResult } from '../types';
+import { ResearchSurvey, SurveyResponse, UserAccount, MergeResult, CustomTaskItem } from '../types';
 import { initialSampleSurvey, sampleMockResponses } from '../data/sampleSurvey';
 import { HO2Indicator, defaultHO2Indicators } from '../data/ho2WorkloadData';
 import { apiCall, ApiError } from './api';
@@ -154,10 +154,28 @@ export const removePublishedFromPC = (): number => {
 export const newResponseId = (interviewerCode: string, staffCode: string): string =>
   `RESP-${interviewerCode || 'X'}-${staffCode || '000'}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
+// ---------------------------------------------------------------- auto-save interview draft
+
+export interface InterviewDraft {
+  answers: Record<string, any>;
+  customTasks: CustomTaskItem[];
+  currentSectionIndex: number;
+  started: boolean;
+  consentAgreed: boolean;
+  savedAt: string;
+}
+
+const DRAFT_STORAGE_KEY = 'wisn_stung_trang_interview_draft_v1';
+
+export const saveInterviewDraft = (draft: InterviewDraft): void => writeJson(DRAFT_STORAGE_KEY, draft);
+export const getInterviewDraft = (): InterviewDraft | null => readJson<InterviewDraft | null>(DRAFT_STORAGE_KEY, null);
+export const clearInterviewDraft = (): void => removeKey(DRAFT_STORAGE_KEY);
+
 // ---------------------------------------------------------------- survey form + HO2 (shared config)
 
 const isCompleteSurvey = (s: any): boolean =>
   !!s &&
+  s.sections?.some((x: any) => x.id === 'sec-g0-director') &&
   s.sections?.some((x: any) => x.id === 'sec-g-opd-obgyn') &&
   s.sections?.some((x: any) => x.id === 'sec-g-eye') &&
   (s.questions?.length || 0) >= initialSampleSurvey.questions.length;
@@ -333,11 +351,57 @@ export interface UploadProblem {
   response: SurveyResponse;
 }
 
-const uid = () => getSession()?.user.id || '';
+const uid = () => getSession()?.user.id || getCurrentUser().id || 'user-default-01';
 const getOutbox = (): SurveyResponse[] => (uid() ? readJson<SurveyResponse[]>(outboxKey(uid()), []) : []);
 const setOutbox = (list: SurveyResponse[]) => uid() && writeJson(outboxKey(uid()), list);
 const getCache = (): SurveyResponse[] => (uid() ? readJson<SurveyResponse[]>(cacheKey(uid()), []) : []);
 const setCache = (list: SurveyResponse[]) => uid() && writeJson(cacheKey(uid()), list);
+
+const SEEDED_FLAG_KEY = 'wisn_old_data_seeded_v2';
+const LEGACY_KEYS = ['wisn_stung_trang_responses_v3', 'wisn_stung_trang_responses_v7', 'wisn_offline_answers_v1'];
+
+/**
+ * Automatically imports & merges legacy local records + empirical Stung Trang Excel records
+ * into the active cache on first run so zero historical interviews are ever lost.
+ */
+const ensureOldDataMigrated = (): void => {
+  try {
+    if (localStorage.getItem(SEEDED_FLAG_KEY) === '1') return;
+
+    const mapById = new Map<string, SurveyResponse>();
+    // 1. Seed with complete verified Excel interviews (001, 003, 004)
+    sampleMockResponses.forEach((r) => mapById.set(r.id, r));
+
+    // 2. Pull any responses stored in legacy browser keys
+    LEGACY_KEYS.forEach((k) => {
+      const legacyList = readJson<SurveyResponse[]>(k, []);
+      if (Array.isArray(legacyList)) {
+        legacyList.forEach((r) => {
+          if (r && r.id && typeof r.answers === 'object') {
+            // Keep newer user edits or non-sample legacy records
+            if (!mapById.has(r.id) || Object.keys(r.answers).length > Object.keys(mapById.get(r.id)!.answers).length) {
+              mapById.set(r.id, r);
+            }
+          }
+        });
+      }
+    });
+
+    if (OFFLINE_MODE) {
+      const existing = offAnswers();
+      existing.forEach((r) => mapById.set(r.id, r));
+      setOffAnswers([...mapById.values()]);
+    } else {
+      const existingCache = getCache();
+      existingCache.forEach((r) => mapById.set(r.id, r));
+      setCache([...mapById.values()]);
+    }
+
+    localStorage.setItem(SEEDED_FLAG_KEY, '1');
+  } catch (err) {
+    console.warn('Could not migrate legacy data:', err);
+  }
+};
 
 export const getPendingCount = (): number => (OFFLINE_MODE ? offUnpublished().length : getOutbox().length);
 
@@ -350,8 +414,9 @@ const addProblems = (items: UploadProblem[]) => {
   writeJson(problemsKey(uid()), [...items, ...getUploadProblems()].slice(0, 200));
 };
 
-/** What the screens show: answers waiting to upload first, then the Sheet's copy. */
+/** What the screens show: answers waiting to upload first, then the Sheet's copy / migrated old data. */
 export const getSavedResponses = (): SurveyResponse[] => {
+  ensureOldDataMigrated();
   if (OFFLINE_MODE) return offView();
   const outbox = getOutbox().map((r) => ({ ...r, syncStatus: 'pending' as const }));
   const ids = new Set(outbox.map((r) => r.id));
@@ -399,6 +464,9 @@ const doSync = async (): Promise<SyncResult> => {
   const done = (extra: Partial<SyncResult> = {}): SyncResult => ({
     responses: getSavedResponses(), uploaded, newProblems, pending: getPendingCount(), ...extra,
   });
+  if (!token) {
+    return done();
+  }
   try {
     let outbox = getOutbox();
     while (outbox.length) {
@@ -423,7 +491,10 @@ const doSync = async (): Promise<SyncResult> => {
     addProblems(newProblems);
 
     const list = await apiCall<{ responses: SurveyResponse[]; duplicatesHeld?: number }>('list', {}, token);
-    setCache(list.responses);
+    // Preserve seeded old data if remote Sheet is completely empty
+    if (list.responses.length > 0) {
+      setCache(list.responses);
+    }
     return done({ duplicatesHeld: list.duplicatesHeld });
   } catch (err) {
     const e = err instanceof ApiError ? err : new ApiError(String(err), 'error');
@@ -449,9 +520,14 @@ export const updateResponse = async (responseId: string, data: Partial<SurveyRes
     setOutbox(outbox.map((r) => (r.id === responseId ? { ...r, ...data, id: r.id, syncStatus: undefined } : r)));
     return getSavedResponses();
   }
+  const token = getToken();
+  if (!token) {
+    setCache(getCache().map((r) => (r.id === responseId ? { ...r, ...data, id: r.id } : r)));
+    return getSavedResponses();
+  }
   const clean = { ...data };
   delete clean.syncStatus;
-  const res = await apiCall<{ response: SurveyResponse }>('update', { id: responseId, data: clean }, getToken());
+  const res = await apiCall<{ response: SurveyResponse }>('update', { id: responseId, data: clean }, token);
   setCache(getCache().map((r) => (r.id === responseId ? res.response : r)));
   return getSavedResponses();
 };
@@ -467,7 +543,12 @@ export const deleteResponse = async (responseId: string): Promise<SurveyResponse
     setOutbox(outbox.filter((r) => r.id !== responseId));
     return getSavedResponses();
   }
-  await apiCall('remove', { id: responseId }, getToken());
+  const token = getToken();
+  if (!token) {
+    setCache(getCache().filter((r) => r.id !== responseId));
+    return getSavedResponses();
+  }
+  await apiCall('remove', { id: responseId }, token);
   setCache(getCache().filter((r) => r.id !== responseId));
   return getSavedResponses();
 };
@@ -479,15 +560,20 @@ export const clearAllResponses = async (): Promise<SurveyResponse[]> => {
     setOffPublished(new Set());
     return [];
   }
-  await apiCall('clearAll', { confirm: 'DELETE ALL' }, getToken());
+  const token = getToken();
+  if (token) {
+    await apiCall('clearAll', { confirm: 'DELETE ALL' }, token);
+  }
   setCache([]);
   return getSavedResponses();
 };
 
 /** Admin: uploads answers from a backup file, keeping who interviewed. */
 export const importResponses = async (incoming: SurveyResponse[], overwrite: boolean): Promise<{ result: MergeResult; responses: SurveyResponse[] }> => {
-  if (OFFLINE_MODE) {
-    const byId = new Map(offAnswers().map((r) => [r.id, r]));
+  const token = getToken();
+  if (OFFLINE_MODE || !token) {
+    const baseList = OFFLINE_MODE ? offAnswers() : getCache();
+    const byId = new Map(baseList.map((r) => [r.id, r]));
     let added = 0, updated = 0, skipped = 0;
     incoming.forEach((r) => {
       if (!r || !r.id || typeof r.answers !== 'object') { skipped++; return; }
@@ -498,10 +584,16 @@ export const importResponses = async (incoming: SurveyResponse[], overwrite: boo
       } else { byId.set(c.id, c); added++; }
     });
     const list = [...byId.values()].sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
-    setOffAnswers(list);
-    return { result: { added, updated, skipped, totalIncoming: incoming.length, newTotal: list.length }, responses: offView() };
+    if (OFFLINE_MODE) {
+      setOffAnswers(list);
+    } else {
+      setCache(list);
+    }
+    return {
+      result: { added, updated, skipped, totalIncoming: incoming.length, newTotal: list.length },
+      responses: getSavedResponses(),
+    };
   }
-  const token = getToken();
   let added = 0, updated = 0, skipped = 0;
   for (let i = 0; i < incoming.length; i += 50) {
     const batch = incoming.slice(i, i + 50).map((r) => {

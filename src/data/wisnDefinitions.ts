@@ -453,5 +453,60 @@ export const wisnActivityDefinitions: Record<string, ActivityDefinition> = {
       'មិនរាប់បញ្ចូលការធ្វើបុងថ្នាំប្រចាំខែ (រាប់ក្នុង IAS)'
     ],
     typicalNormKm: '៣ ទៅ ៦ នាទី ក្នុងមួយវេជ្ជបញ្ជា'
+  },
+
+  // 7. ផ្នែកប្រធាន និងអនុប្រធានមន្ទីរពេទ្យ (Hospital Director)
+  dir_clinical_consult_time: {
+    questionId: 'dir_clinical_consult_time',
+    nameKm: 'ការចុះពិគ្រោះយោបល់ផ្នែកវេជ្ជសាស្ត្រ ឬជួយវិនិច្ឆ័យករណីជំងឺស្មុគស្មាញ',
+    nameEn: 'Complex Clinical Consultation & Senior Medical Supervision',
+    category: 'Core',
+    startPointKm: 'ពេលប្រធាន/អនុប្រធានមន្ទីរពេទ្យចុះទៅកាន់វួដ ឬបន្ទប់សង្គ្រោះបន្ទាន់តាមការអញ្ជើញរបស់គ្រូពេទ្យព្យាបាល។',
+    endPointKm: 'ពេលពិនិត្យអ្នកជំងឺ ពិនិត្យលទ្ធផលអេកូ/តេស្តឈាម និងផ្តល់យោបល់ដាក់ផែនការព្យាបាលរួចរាល់។',
+    includedKm: [
+      'ការពិនិត្យសំណុំឯកសារអ្នកជំងឺ និងសួរប្រវត្តិជំងឺបន្ថែម',
+      'ការពិនិត្យរាងកាយអ្នកជំងឺដោយផ្ទាល់',
+      'ការពិភាក្សាជាមួយក្រុមគ្រូពេទ្យដើម្បីសម្រេចផែនការព្យាបាល ឬបញ្ជូន'
+    ],
+    excludedKm: [
+      'មិនរាប់បញ្ចូលពេលដើរត្រួតពិនិត្យសណ្តាប់ធ្នាប់ទូទៅ (រាប់ក្នុង CAS)'
+    ],
+    typicalNormKm: '២០ ទៅ ៣០ នាទី ក្នុងមួយករណី'
+  },
+
+  dir_ward_supervision_time: {
+    questionId: 'dir_ward_supervision_time',
+    nameKm: 'ការចុះត្រួតពិនិត្យគុណភាពព្យាបាល ថែទាំ និងសួរសុខទុក្ខអ្នកជំងឺតាមវួដ',
+    nameEn: 'Executive Clinical Ward Supervision & Quality Rounds',
+    category: 'Core',
+    startPointKm: 'ពេលចាប់ផ្តើមចុះត្រួតពិនិត្យតាមបណ្តាវួដអ្នកជំងឺសម្រាកពេទ្យ។',
+    endPointKm: 'ពេលត្រួតពិនិត្យសំណុំឯកសារព្យាបាល និងសួរសុខទុក្ខអ្នកជំងឺតាមវួដចប់សព្វគ្រប់។',
+    includedKm: [
+      'ការសាកសួរអំពីការពេញចិត្តរបស់អ្នកជំងឺចំពោះសេវាថែទាំ',
+      'ការផ្ទៀងផ្ទាត់ការអនុវត្តស្តង់ដារគ្លីនិក (Clinical Protocols)',
+      'ការផ្តល់មតិកែលម្អផ្ទាល់ដល់ប្រធានវួដ និងបុគ្គលិក'
+    ],
+    excludedKm: [
+      'មិនរាប់បញ្ចូលការជួសជុលអគារ ឬបញ្ហាភស្តុភារ'
+    ],
+    typicalNormKm: '៣០ ទៅ ៦០ នាទី ក្នុងមួយជុំ'
+  },
+
+  dir_death_audit_time: {
+    questionId: 'dir_death_audit_time',
+    nameKm: 'ការដឹកនាំត្រួតពិនិត្យ និងវិភាគករណីមរណភាព (Clinical / Maternal Death Audit)',
+    nameEn: 'Maternal & Clinical Mortality Audit Review',
+    category: 'Core',
+    startPointKm: 'ពេលកោះប្រជុំក្រុមគ្រូពេទ្យពាក់ព័ន្ធ និងបើកសំណុំឯកសារករណីមរណភាព ឬផលវិបាកធ្ងន់ធ្ងរ។',
+    endPointKm: 'ពេលរកឃើញមូលហេតុឫសគល់ និងដាក់ចេញវិធានការការពារមិនឱ្យកើតមានម្តងទៀត ព្រមទាំងចុះហត្ថលេខាលើកំណត់ហេតុ។',
+    includedKm: [
+      'ការសិក្សាឡើងវិញនូវដំណើរវិវត្តន៍ជំងឺ (Timeline & Partograph Review)',
+      'ការវាយតម្លៃគម្លាតនៃការព្យាបាល (Three Delays / Quality Gaps)',
+      'ការចងក្រងរបាយការណ៍សង្ខេបផ្ញើជូនមន្ទីរសុខាភិបាលខេត្ត'
+    ],
+    excludedKm: [
+      'មិនរាប់បញ្ចូលប្រជុំគណៈគ្រប់គ្រងទូទៅប្រចាំខែ'
+    ],
+    typicalNormKm: '៦០ ទៅ ១២០ នាទី ក្នុងមួយករណី'
   }
 };

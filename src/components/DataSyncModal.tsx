@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { SurveyResponse, MergeResult, ResearchSurvey } from '../types';
-import { importResponses } from '../utils/storage';
+import * as XLSX from 'xlsx';
+import { SurveyResponse, MergeResult, ResearchSurvey, CustomTaskItem } from '../types';
+import { importResponses, newResponseId } from '../utils/storage';
 import { errorText } from '../utils/api';
 import { 
   Upload, 
@@ -63,7 +64,124 @@ export const DataSyncModal: React.FC<DataSyncModalProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  // 2. Handle File Upload & Merge
+  // Parse Excel rows (supports both app-exported WISN_Staff_Data and KoboToolbox Excel exports)
+  const parseExcelToResponses = (buf: ArrayBuffer): SurveyResponse[] => {
+    const wb = XLSX.read(buf, { type: 'array' });
+    const mainSheetName = wb.SheetNames.find((n) => n === 'WISN_Staff_Data') || wb.SheetNames[0];
+    const rows = XLSX.utils.sheet_to_json<Record<string, any>>(wb.Sheets[mainSheetName]);
+
+    // Optional unlisted custom tasks sheet
+    const taskSheetName = wb.SheetNames.find((n) =>
+      n === 'Unlisted_Custom_Tasks' || n.toLowerCase().includes('unlisted')
+    );
+    const taskRows = taskSheetName
+      ? XLSX.utils.sheet_to_json<Record<string, any>>(wb.Sheets[taskSheetName])
+      : [];
+
+    return rows.map((row, idx) => {
+      const staffCode = String(
+        row['Staff_Code'] ||
+        row['កូដសម្គាល់បុគ្គលិក (Staff ID)'] ||
+        row['staff_code'] ||
+        `IMP-${idx + 1}`
+      ).trim();
+
+      const staffName = String(
+        row['Staff_Name'] ||
+        row['ឈ្មោះបុគ្គលិក (ជាជម្រើស/Optional)'] ||
+        row['staff_name'] ||
+        ''
+      ).trim();
+
+      const interviewerId = String(
+        row['Interviewer_ID'] ||
+        row['កូដអ្នកសម្ភាសន៍ (Interviewer ID)'] ||
+        row['interviewer_id'] ||
+        'K001'
+      ).trim();
+
+      const cadre = String(
+        row['Cadre'] ||
+        row['៣. មុខតំណែង/ជំនាញវិជ្ជាជីវៈ (Cadre)'] ||
+        row['cadre'] ||
+        ''
+      ).trim();
+
+      const primaryDepartment = String(
+        row['Primary_Department'] ||
+        row['៤. ផ្នែកដែលកំពុងបម្រើការងារចម្បង (Primary Department)'] ||
+        row['primary_department'] ||
+        ''
+      ).trim();
+
+      const staffPhone = String(
+        row['Phone'] ||
+        row['លេខទូរស័ព្ទបុគ្គលិក (Phone Number)'] ||
+        row['staff_phone'] ||
+        ''
+      ).trim();
+
+      // Match answers by question ID or titleKm
+      const answers: Record<string, any> = {};
+      survey.questions.forEach((q) => {
+        if (row[q.id] !== undefined && row[q.id] !== '') {
+          answers[q.id] = row[q.id];
+        } else if (row[q.titleKm] !== undefined && row[q.titleKm] !== '') {
+          answers[q.id] = row[q.titleKm];
+        }
+      });
+
+      if (staffCode) answers['staff_code'] = staffCode;
+      if (staffName) answers['staff_name'] = staffName;
+      if (cadre) answers['cadre'] = cadre;
+      if (primaryDepartment) answers['primary_department'] = primaryDepartment;
+
+      const customTasks: CustomTaskItem[] = [];
+      const rowIndex = row['_index'] ?? idx + 1;
+      taskRows.forEach((t, tIdx) => {
+        const matchesStaff =
+          (t['Staff_ID'] && String(t['Staff_ID']).trim() === staffCode) ||
+          (t['_parent_index'] !== undefined && t['_parent_index'] === rowIndex);
+        if (!matchesStaff) return;
+
+        const name = String(t['Task_Name'] || t['១. ឈ្មោះសកម្មភាពការងារថ្មី'] || '').trim();
+        if (!name || name === '0') return;
+
+        const rawCat = String(t['Category'] || t['២. ប្រភេទសកម្មភាព'] || 'core').toLowerCase();
+        const category = rawCat.includes('cas') || rawCat.includes('គាំទ្រ')
+          ? 'cas'
+          : rawCat.includes('ias') || rawCat.includes('រដ្ឋបាល')
+            ? 'ias'
+            : 'core';
+
+        customTasks.push({
+          id: `imp-ct-${idx}-${tIdx}`,
+          name,
+          category,
+          cases: String(t['Estimated_Cases'] || t['៣. ចំនួនករណី ឬ ចំនួនដងដែលអនុវត្ត (Estimated Cases / Times)'] || '1'),
+          period: String(t['Period'] || t['៤. កាលកំណត់នៃចំនួនករណីខាងលើ'] || 'Per Day'),
+          mins: String(t['Time_Per_Case'] || t['៥. រយៈពេលចំណាយគិតជានាទី ក្នុងមួយករណី ឬ មួយដង (នាទី)'] || '0'),
+        });
+      });
+
+      return {
+        id: String(row['Respondent_ID'] || newResponseId(interviewerId, staffCode)),
+        surveyId: survey.id,
+        submittedAt: String(row['Submitted_At'] || new Date().toISOString()),
+        completionTimeSeconds: Number(row['Duration_Seconds']) || 180,
+        interviewerId,
+        staffCode,
+        staffName: staffName || undefined,
+        staffPhone: staffPhone || undefined,
+        primaryDepartment: primaryDepartment || undefined,
+        cadre: cadre || undefined,
+        answers,
+        customTasks,
+      };
+    });
+  };
+
+  // 2. Handle File Upload & Merge (.json or .xlsx)
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setErrorMsg(null);
     setMergeResult(null);
@@ -73,31 +191,36 @@ export const DataSyncModal: React.FC<DataSyncModalProps> = ({
 
     setIsProcessing(true);
     const reader = new FileReader();
+    const isExcel = /\.(xlsx|xls)$/i.test(file.name);
 
     reader.onload = async (event) => {
       try {
-        const text = event.target?.result as string;
-        const parsed = JSON.parse(text);
-
         let incomingList: SurveyResponse[] = [];
-        if (Array.isArray(parsed)) {
-          incomingList = parsed;
-        } else if (parsed && Array.isArray(parsed.responses)) {
-          incomingList = parsed.responses;
+
+        if (isExcel) {
+          const buf = event.target?.result as ArrayBuffer;
+          incomingList = parseExcelToResponses(buf);
         } else {
-          throw new Error('ឯកសារ JSON មិនមានទម្រង់ចម្លើយស្ទង់មតិត្រឹមត្រូវទេ (Invalid response structure)');
+          const text = event.target?.result as string;
+          const parsed = JSON.parse(text);
+          if (Array.isArray(parsed)) {
+            incomingList = parsed;
+          } else if (parsed && Array.isArray(parsed.responses)) {
+            incomingList = parsed.responses;
+          } else {
+            throw new Error('ឯកសារ JSON មិនមានទម្រង់ចម្លើយស្ទង់មតិត្រឹមត្រូវទេ (Invalid response structure)');
+          }
         }
 
         if (incomingList.length === 0) {
-          throw new Error('ឯកសារ JSON នេះទទេ គ្មានចម្លើយណាត្រូវបានរកឃើញទេ (No responses in file)');
+          throw new Error('ឯកសារនេះទទេ គ្មានចម្លើយណាត្រូវបានរកឃើញទេ (No responses in file)');
         }
 
-        // Upload into the Google Sheet (keeps who interviewed; staff codes already there are skipped)
         const { result, responses: merged } = await importResponses(incomingList, overwrite);
         setMergeResult(result);
         onMergeSuccess(merged);
       } catch (err: any) {
-        setErrorMsg(err?.code ? errorText(err) : err?.message || 'បរាជ័យក្នុងការអានឯកសារ JSON (Failed to parse JSON)');
+        setErrorMsg(err?.code ? errorText(err) : err?.message || 'បរាជ័យក្នុងការអានឯកសារ (Failed to parse file)');
       } finally {
         setIsProcessing(false);
         if (fileInputRef.current) {
@@ -111,7 +234,11 @@ export const DataSyncModal: React.FC<DataSyncModalProps> = ({
       setIsProcessing(false);
     };
 
-    reader.readAsText(file);
+    if (isExcel) {
+      reader.readAsArrayBuffer(file);
+    } else {
+      reader.readAsText(file);
+    }
   };
 
   return (
@@ -170,10 +297,10 @@ export const DataSyncModal: React.FC<DataSyncModalProps> = ({
             <div>
               <h3 className="text-sm font-bold text-teal-950 flex items-center gap-1.5">
                 <Upload className="w-4 h-4 text-teal-700" />
-                <span>២. នាំចូល និងច្របាច់ទិន្នន័យ (Import & Merge Data from other Tablets)</span>
+                <span>២. នាំចូលទិន្នន័យចាស់ ឬច្របាច់បញ្ចូលពី Tablet (.json / .xlsx)</span>
               </h3>
               <p className="text-xs text-teal-900/80 mt-1 leading-relaxed">
-                ជ្រើសរើសឯកសារ JSON ពី Tablet ផ្សេងទៀត។ ចម្លើយនឹងត្រូវបញ្ចូលទៅក្នុង Google Sheet (Answers go into the Google Sheet; staff codes already there are skipped).
+                ជ្រើសរើសឯកសារបម្រុងទុក JSON ឬឯកសារ Excel ចាស់ (.xlsx ពី KoboToolbox / Export) ដើម្បីច្របាច់បញ្ចូលក្នុងប្រព័ន្ធ។
               </p>
             </div>
 
@@ -193,7 +320,7 @@ export const DataSyncModal: React.FC<DataSyncModalProps> = ({
               type="file"
               ref={fileInputRef}
               onChange={handleFileChange}
-              accept=".json"
+              accept=".json,.xlsx,.xls"
               className="hidden"
             />
 
@@ -203,7 +330,7 @@ export const DataSyncModal: React.FC<DataSyncModalProps> = ({
               className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs shadow-md transition"
             >
               <RefreshCw className={`w-4 h-4 ${isProcessing ? 'animate-spin' : ''}`} />
-              <span>{isProcessing ? 'កំពុងច្របាច់ទិន្នន័យ...' : 'ជ្រើសរើសឯកសារ JSON ដើម្បីច្របាច់ទិន្នន័យ'}</span>
+              <span>{isProcessing ? 'កំពុងច្របាច់ទិន្នន័យ...' : 'ជ្រើសរើសឯកសារ (.json ឬ .xlsx) ដើម្បីនាំចូល'}</span>
             </button>
           </div>
           )}

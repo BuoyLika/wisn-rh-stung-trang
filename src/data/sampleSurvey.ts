@@ -46,6 +46,30 @@ export const initialSampleSurvey: ResearchSurvey = {
         'awt_training_days'
       ]
     },
+    // New Section: ប្រធាន និងអនុប្រធានមន្ទីរពេទ្យ (Hospital Director / Leadership)
+    {
+      id: 'sec-g0-director',
+      titleKm: 'ក្រុម៖ ប្រធាន និងអនុប្រធានមន្ទីរពេទ្យ (Hospital Director & Leadership)',
+      titleEn: 'Group: Hospital Director & Executive Leadership',
+      descriptionKm: 'បែងចែកជា៖ ១.ការងារស្នូលគ្លីនិក/ដឹកនាំ (Core) | ២.ការងារគាំទ្រ (CAS) | ៣.ការងាររដ្ឋបាលប្រតិបត្តិ (IAS)',
+      descriptionEn: 'Executive clinical supervision, morning clinical briefing, management approvals, and OD/PHD coordination',
+      deptCode: 'director',
+      questionIds: [
+        'dir_clinical_consult_time',
+        'dir_ward_supervision_time',
+        'dir_oncall_decision_time',
+        'dir_death_audit_time',
+        'dir_morning_brief_time',
+        'dir_staff_coaching_time',
+        'dir_ipc_quality_walk_time',
+        'dir_doc_signing_time',
+        'dir_monthly_mgmt_meet',
+        'dir_od_phd_meet_time',
+        'dir_budget_aop_time',
+        'dir_ngo_partner_time',
+        'dir_hr_eval_time'
+      ]
+    },
     // New Department 1: ផ្នែកពិនិត្យជំងឺក្រៅសម្ភព និងរោគស្ត្រី (OPD OB/GYN)
     {
       id: 'sec-g-opd-obgyn',
@@ -450,6 +474,7 @@ export const initialSampleSurvey: ResearchSurvey = {
       required: true,
       category: 'Profile',
       options: [
+        { id: 'opt-c-dir', labelKm: 'ប្រធាន / អនុប្រធានមន្ទីរពេទ្យ (Hospital Director / Deputy Director)', labelEn: 'Hospital Director / Deputy Director', value: 'Hospital Director' },
         { id: 'opt-c-doc', labelKm: 'វេជ្ជបណ្ឌិត (Medical Doctor)', labelEn: 'Medical Doctor', value: 'Medical Doctor' },
         { id: 'opt-c-mda', labelKm: 'គ្រូពេទ្យមធ្យម (Medical Assistant)', labelEn: 'Medical Assistant', value: 'Medical Assistant' },
         { id: 'opt-c-nur', labelKm: 'គិលានុបដ្ឋាយិកាមធ្យម (Secondary Nurse)', labelEn: 'Secondary Nurse', value: 'Secondary Nurse' },
@@ -477,6 +502,7 @@ export const initialSampleSurvey: ResearchSurvey = {
       required: true,
       category: 'Profile',
       options: [
+        { id: 'opt-d-dir', labelKm: 'គណៈគ្រប់គ្រងមន្ទីរពេទ្យ (ប្រធាន / អនុប្រធានមន្ទីរពេទ្យ)', labelEn: 'Hospital Directorate', value: 'Hospital Directorate' },
         { id: 'opt-d-opd', labelKm: 'ផ្នែកពិគ្រោះជំងឺក្រៅ (OPD)', labelEn: 'Outpatient (OPD)', value: 'OPD' },
         { id: 'opt-d-er', labelKm: 'ផ្នែកសង្គ្រោះបន្ទាន់ (Emergency Room)', labelEn: 'Emergency Room (ER)', value: 'Emergency Room' },
         { id: 'opt-d-opd-obgyn', labelKm: 'ផ្នែកពិនិត្យជំងឺក្រៅសម្ភព និងរោគស្ត្រី (OPD OB/GYN)', labelEn: 'OPD OB/GYN Clinic', value: 'OPD OB/GYN' },
@@ -515,6 +541,7 @@ export const initialSampleSurvey: ResearchSurvey = {
       required: false,
       category: 'Profile',
       options: [
+        { id: 'opt-sd-dir', labelKm: 'គណៈគ្រប់គ្រងមន្ទីរពេទ្យ (Hospital Directorate)', labelEn: 'Hospital Directorate', value: 'Hospital Directorate' },
         { id: 'opt-sd-opd', labelKm: 'ផ្នែកពិគ្រោះជំងឺក្រៅ (OPD)', labelEn: 'OPD', value: 'OPD' },
         { id: 'opt-sd-er', labelKm: 'ផ្នែកសង្គ្រោះបន្ទាន់ (Emergency Room)', labelEn: 'ER', value: 'Emergency Room' },
         { id: 'opt-sd-opd-obgyn', labelKm: 'ផ្នែកពិនិត្យជំងឺក្រៅសម្ភព និងរោគស្ត្រី (OPD OB/GYN)', labelEn: 'OPD OB/GYN', value: 'OPD OB/GYN' },
@@ -564,6 +591,7 @@ export const initialSampleSurvey: ResearchSurvey = {
       type: 'number',
       titleKm: '៩. តើលោក/លោកស្រីធ្វើការប៉ុន្មានម៉ោងក្នុងមួយថ្ងៃ?',
       titleEn: 'Working hours per day',
+      descriptionKm: 'ចំណាំ WISN៖ រាប់តែម៉ោងធ្វើការក្នុងមន្ទីរពេទ្យរដ្ឋស្ទឹងត្រង់ប៉ុណ្ណោះ (មិនរាប់ម៉ោងគ្លីនិកឯកជនក្រៅម៉ោងទេ)',
       placeholderKm: 'ឧ. ៨ ម៉ោង (ឬវេនយាម ២៤ម៉ោង)',
       required: true,
       category: 'AWT'
@@ -612,6 +640,130 @@ export const initialSampleSurvey: ResearchSurvey = {
       placeholderKm: 'ឧ. ៧ ថ្ងៃ ឬ ប្រជុំ RRT 48h',
       required: true,
       category: 'AWT'
+    },
+
+    // ==========================================
+    // ផ្នែកប្រធាន និងអនុប្រធានមន្ទីរពេទ្យ (Hospital Director & Leadership)
+    // ==========================================
+    {
+      id: 'dir_clinical_consult_time',
+      type: 'text',
+      titleKm: '• (ការងារស្នូល) ការចុះពិគ្រោះយោបល់ផ្នែកវេជ្ជសាស្ត្រ ឬជួយវិនិច្ឆ័យករណីជំងឺស្មុគស្មាញ/ធ្ងន់ធ្ងរតាមផ្នែក (នាទី/ករណី)',
+      titleEn: 'Core: Complex Clinical Consultation & Senior Medical Advice (mins/case)',
+      descriptionKm: 'រាប់ចាប់ពីពេលចុះពិនិត្យអ្នកជំងឺធ្ងន់តាមការអញ្ជើញរបស់គ្រូពេទ្យប្រចាំវួដ រហូតដល់ដាក់ចេញផែនការព្យាបាល',
+      activityType: 'core',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_ward_supervision_time',
+      type: 'text',
+      titleKm: '• (ការងារស្នូល) ការចុះត្រួតពិនិត្យគុណភាពព្យាបាល ថែទាំ និងសួរសុខទុក្ខអ្នកជំងឺតាមវួដ (Executive Clinical Rounds) (នាទី/ដង)',
+      titleEn: 'Core: Executive Clinical Ward Supervision & Patient Quality Rounds (mins/round)',
+      descriptionKm: 'ការត្រួតពិនិត្យសំណុំឯកសារអ្នកជំងឺ ស្តង់ដារព្យាបាល និងការសួរសុខទុក្ខអ្នកជំងឺផ្ទាល់',
+      activityType: 'core',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_oncall_decision_time',
+      type: 'text',
+      titleKm: '• (ការងារស្នូល) ការសម្របសម្រួល និងសម្រេចចិត្តករណីសង្គ្រោះបន្ទាន់ ឬការបញ្ជូនអ្នកជំងឺធ្ងន់ទៅពេទ្យខេត្ត/ថ្នាក់ជាតិ [HO2: 894 នាក់/ឆ្នាំ] (នាទី/ករណី)',
+      titleEn: 'Core: Urgent Clinical Escalation & Critical Referral Decision-Making (mins/case)',
+      ho2Stats: '894 បញ្ជូន/ឆ្នាំ',
+      activityType: 'core',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_death_audit_time',
+      type: 'text',
+      titleKm: '• (ការងារស្នូល) ការដឹកនាំត្រួតពិនិត្យ និងវិភាគករណីមរណភាពមាតា/ទារក ឬអ្នកជំងឺធ្ងន់ (Clinical & Maternal Death Audit) (នាទី/ករណី)',
+      titleEn: 'Core: Maternal & Clinical Mortality Audit Review (mins/case)',
+      activityType: 'core',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_morning_brief_time',
+      type: 'text',
+      titleKm: '• (ការងារគាំទ្រ) ការដឹកនាំប្រជុំឆ្លុះបញ្ចាំងវេនយាមពេលព្រឹកជារួមរបស់មន្ទីរពេទ្យ (Morning Clinical Brief) (នាទី/ព្រឹក)',
+      titleEn: 'CAS: Hospital-wide Morning Clinical Brief & Shift Handover (mins/day)',
+      activityType: 'cas',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_staff_coaching_time',
+      type: 'text',
+      titleKm: '• (ការងារគាំទ្រ) ការដឹកនាំណែនាំវិជ្ជាជីវៈ លើកទឹកចិត្ត និងដោះស្រាយបញ្ហាការងារបុគ្គលិកប្រចាំថ្ងៃ (នាទី/ថ្ងៃ)',
+      titleEn: 'CAS: Daily Clinical Mentorship & Staff Problem Solving (mins/day)',
+      activityType: 'cas',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_ipc_quality_walk_time',
+      type: 'text',
+      titleKm: '• (ការងារគាំទ្រ) ការចុះត្រួតពិនិត្យអនាម័យ បរិស្ថាន សណ្តាប់ធ្នាប់ និងសុវត្ថិភាពជុំវិញបរិវេណមន្ទីរពេទ្យ (នាទី/ថ្ងៃ)',
+      titleEn: 'CAS: Daily Facility Hygiene, Safety & Infrastructure Inspection (mins/day)',
+      activityType: 'cas',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_doc_signing_time',
+      type: 'text',
+      titleKm: '• (ការងាររដ្ឋបាល) ការពិនិត្យ និងចុះហត្ថលេខាលើឯកសាររដ្ឋបាល ហិរញ្ញវត្ថុ វិក្កយបត្រ និងសំណើរសុំឱសថ/សម្ភារប្រចាំថ្ងៃ (នាទី/ថ្ងៃ)',
+      titleEn: 'IAS: Daily Document, Financial Voucher & Procurement Sign-offs (mins/day)',
+      activityType: 'ias',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_monthly_mgmt_meet',
+      type: 'text',
+      titleKm: '• (ការងាររដ្ឋបាល) ការដឹកនាំកិច្ចប្រជុំគណៈគ្រប់គ្រង និងប្រធានផ្នែកទាំងអស់ប្រចាំខែ (ម៉ោង/ខែ)',
+      titleEn: 'IAS: Monthly Hospital Management & Head of Departments Meeting (hrs/month)',
+      activityType: 'ias',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_od_phd_meet_time',
+      type: 'text',
+      titleKm: '• (ការងាររដ្ឋបាល) ការចូលរួមប្រជុំជាមួយស្រុកប្រតិបត្តិ (OD), មន្ទីរសុខាភិបាលខេត្ត (PHD) និងអាជ្ញាធរដែនដី (ម៉ោង/ខែ)',
+      titleEn: 'IAS: External OD, PHD & Local Authority Coordination Meetings (hrs/month)',
+      activityType: 'ias',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_budget_aop_time',
+      type: 'text',
+      titleKm: '• (ការងាររដ្ឋបាល) ការរៀបចំផែនការប្រតិបត្តិប្រចាំឆ្នាំ (AOP), ថវិកា និងពិនិត្យរបាយការណ៍លទ្ធផល HO2/M&E (ម៉ោង/ខែ)',
+      titleEn: 'IAS: Annual Operational Planning (AOP), Budgeting & HO2 Review (hrs/month)',
+      activityType: 'ias',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_ngo_partner_time',
+      type: 'text',
+      titleKm: '• (ការងាររដ្ឋបាល) ការទទួលជួបសម្របសម្រួលជាមួយអង្គការដៃគូ ម្ចាស់ជំនួយ និងក្រុមចុះត្រួតពិនិត្យបច្ចេកទេស (ម៉ោង/ខែ)',
+      titleEn: 'IAS: NGO Partners, Donors & Technical Supervision Liaison (hrs/month)',
+      activityType: 'ias',
+      required: false,
+      category: 'Hospital Directorate'
+    },
+    {
+      id: 'dir_hr_eval_time',
+      type: 'text',
+      titleKm: '• (ការងាររដ្ឋបាល) ការគ្រប់គ្រងធនធានមនុស្ស វាយតម្លៃមន្ត្រី ពិនិត្យតារាងវេនយាម និងវត្តមានបុគ្គលិក (ម៉ោង/ខែ)',
+      titleEn: 'IAS: HR Appraisal, Shift Roster Governance & Attendance Oversight (hrs/month)',
+      activityType: 'ias',
+      required: false,
+      category: 'Hospital Directorate'
     },
 
     // ==========================================
@@ -2675,6 +2827,11 @@ export const sampleMockResponses: SurveyResponse[] = [
       'ped_sam_time': '5min',
       'ipd_inject_cases': 'បញ្ជូនទៅពេទ្យខេត្ត',
       'ipd_inject_time': '5min',
+      'ipd_dengue_time': '5min',
+      'lab_blood_draw_time': '2min',
+      'lab_serology_time': '2min',
+      'lab_urinalysis_time': '2min',
+      'lab_result_release_time': '2min',
       'ipd_handover': '15min',
       'ipd_standby_night': '20min'
     },
