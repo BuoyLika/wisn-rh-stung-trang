@@ -11,7 +11,7 @@ import { saveAnswersToFolder, saveSurveyConfigToFolder } from './pcFolder';
 //   - outbox: answers made on this device that are not uploaded yet
 // Both are kept per user, so two people sharing a tablet don't mix.
 
-const SURVEY_STORAGE_KEY = 'wisn_stung_trang_survey_config_v7';
+const SURVEY_STORAGE_KEY = 'wisn_stung_trang_survey_config_v8';
 const HO2_STORAGE_KEY = 'wisn_stung_trang_ho2_indicators_v1';
 const SESSION_KEY = 'wisn_session_v2';
 const cacheKey = (uid: string) => `wisn_responses_cache_v2_${uid}`;
@@ -175,10 +175,12 @@ export const clearInterviewDraft = (): void => removeKey(DRAFT_STORAGE_KEY);
 
 const isCompleteSurvey = (s: any): boolean =>
   !!s &&
+  s.sections?.some((x: any) => x.id === 'sec-staff-info') &&
   s.sections?.some((x: any) => x.id === 'sec-g0-director') &&
   s.sections?.some((x: any) => x.id === 'sec-g-opd-obgyn') &&
   s.sections?.some((x: any) => x.id === 'sec-g-eye') &&
-  (s.questions?.length || 0) >= 200;
+  !s.sections?.some((x: any) => x.id === 'sec-g1-opd-er' && (x.questionIds?.length || 0) >= 20) &&
+  (s.questions?.length || 0) >= 20;
 
 export const getSavedSurvey = (): ResearchSurvey => {
   const parsed = readJson<ResearchSurvey | null>(SURVEY_STORAGE_KEY, null);

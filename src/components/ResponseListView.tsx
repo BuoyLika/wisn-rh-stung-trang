@@ -21,6 +21,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { calculateResponseTierBreakdown } from '../utils/wisnCalculations';
+import { LEGACY_QUESTION_META } from '../data/wisnLegacyMeta';
 
 interface ResponseListViewProps {
   survey: ResearchSurvey;
@@ -364,52 +365,76 @@ export const ResponseListView: React.FC<ResponseListViewProps> = ({
                 );
               })()}
 
-              {/* Question answers list */}
+              {/* Question answers list (current form questions + legacy/historical answers) */}
               <div className="space-y-3">
-                {survey.questions.map((q) => {
-                  const answer = selectedResponse.answers[q.id];
-                  if (answer === undefined || answer === null || answer === '') return null;
-                  return (
-                    <div key={q.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                      <div className="text-xs font-bold text-slate-600 mb-1">
-                        {q.titleKm}
+                {(() => {
+                  const renderedIds = new Set<string>();
+                  const questionMap = new Map(survey.questions.map((q) => [q.id, q]));
+                  const keys = [
+                    ...survey.questions.map((q) => q.id),
+                    ...Object.keys(selectedResponse.answers || {}).filter((k) => !questionMap.has(k))
+                  ];
+                  return keys.map((qid) => {
+                    if (renderedIds.has(qid)) return null;
+                    renderedIds.add(qid);
+                    const answer = selectedResponse.answers[qid];
+                    if (answer === undefined || answer === null || answer === '') return null;
+                    const meta = questionMap.get(qid) || LEGACY_QUESTION_META[qid];
+                    const label = meta?.titleKm || qid;
+                    return (
+                      <div key={qid} className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                        <div className="text-xs font-bold text-slate-600 mb-1">
+                          {label}
+                        </div>
+                        <div className="text-xs sm:text-sm font-semibold text-teal-900">
+                          {Array.isArray(answer) ? (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {answer.map((item, idx) => (
+                                <span key={idx} className="px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 text-xs">
+                                  {item}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span>{String(answer)}</span>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-xs sm:text-sm font-semibold text-teal-900">
-                        {Array.isArray(answer) ? (
-                          <div className="flex flex-wrap gap-1 mt-1">
-                            {answer.map((item, idx) => (
-                              <span key={idx} className="px-2 py-0.5 rounded-md bg-teal-100 text-teal-800 text-xs">
-                                {item}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span>{String(answer)}</span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  });
+                })()}
               </div>
 
               {/* Unlisted Custom Tasks */}
               {selectedResponse.customTasks && selectedResponse.customTasks.length > 0 && (
                 <div className="pt-4 border-t border-slate-200">
                   <h4 className="text-xs font-black text-slate-800 uppercase mb-3">
-                    សកម្មភាពការងារបន្ថែម (Unlisted Custom Tasks)៖
+                    សកម្មភាពការងារតាមផ្នែក (Department Activities &amp; Q&amp;A)៖
                   </h4>
                   <div className="space-y-2">
                     {selectedResponse.customTasks.map((task, i) => (
-                      <div key={i} className="p-3 rounded-xl bg-teal-50/50 border border-teal-100 flex items-center justify-between text-xs">
-                        <div>
-                          <span className="font-bold text-teal-950">{i + 1}. {task.name}</span>
-                          <span className="ml-2 text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">
-                            {task.category}
-                          </span>
+                      <div key={i} className="p-3 rounded-xl bg-teal-50/50 border border-teal-100 space-y-1 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="font-bold text-teal-950">{i + 1}. {task.name}</span>
+                            <span className="ml-2 text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-teal-100 text-teal-800">
+                              {task.category}
+                            </span>
+                            {task.departmentCode && (
+                              <span className="ml-1.5 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700">
+                                {task.departmentCode}
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-semibold text-teal-900">
+                            {task.cases || '-'} / {task.period} • {task.mins || '-'}
+                          </div>
                         </div>
-                        <div className="font-semibold text-teal-900">
-                          {task.cases} / {task.period} • {task.mins}
-                        </div>
+                        {task.notes && (
+                          <div className="text-[11px] text-slate-600 pl-3 border-l-2 border-teal-300">
+                            {task.notes}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -516,27 +541,37 @@ export const ResponseListView: React.FC<ResponseListViewProps> = ({
                 <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
                   ចម្លើយសកម្មភាពការងារ (Activity Standards & AWT Values)
                 </h4>
-                {survey.questions.map((q) => {
-                  const val = editingResponse.answers[q.id] ?? '';
-                  if (q.id === 'staff_name' || q.id === 'staff_code' || q.id === 'staff_phone') return null;
+                {(() => {
+                  const questionMap = new Map(survey.questions.map((q) => [q.id, q]));
+                  const keys = [
+                    ...survey.questions.map((q) => q.id),
+                    ...Object.keys(editingResponse.answers || {}).filter((k) => !questionMap.has(k))
+                  ];
+                  return keys.map((qid) => {
+                    if (qid === 'staff_name' || qid === 'staff_code' || qid === 'staff_phone') return null;
+                    const val = editingResponse.answers[qid] ?? '';
+                    const meta = questionMap.get(qid) || LEGACY_QUESTION_META[qid];
+                    if (!meta && val === '') return null;
+                    const label = meta?.titleKm || qid;
 
-                  return (
-                    <div key={q.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                      <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                        {q.titleKm}
-                      </label>
-                      <input
-                        type="text"
-                        value={Array.isArray(val) ? val.join(', ') : val}
-                        onChange={(e) => {
-                          const updatedAnswers = { ...editingResponse.answers, [q.id]: e.target.value };
-                          setEditingResponse((prev) => prev ? { ...prev, answers: updatedAnswers } : null);
-                        }}
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-amber-500 font-medium"
-                      />
-                    </div>
-                  );
-                })}
+                    return (
+                      <div key={qid} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                          {label}
+                        </label>
+                        <input
+                          type="text"
+                          value={Array.isArray(val) ? val.join(', ') : val}
+                          onChange={(e) => {
+                            const updatedAnswers = { ...editingResponse.answers, [qid]: e.target.value };
+                            setEditingResponse((prev) => prev ? { ...prev, answers: updatedAnswers } : null);
+                          }}
+                          className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-amber-500 font-medium"
+                        />
+                      </div>
+                    );
+                  });
+                })()}
               </div>
 
               {/* Custom Tasks Editor */}

@@ -1,5 +1,6 @@
 import { ResearchSurvey, SurveyResponse, WhoWisnCadreModel, TaskShiftingImpact } from '../types';
 import { HO2Indicator, defaultHO2Indicators } from '../data/ho2WorkloadData';
+import { LEGACY_QUESTION_META } from '../data/wisnLegacyMeta';
 
 /**
  * Robustly parses time string or number into minutes
@@ -63,9 +64,9 @@ export function calculateResponseTierBreakdown(
 
   const questionMap = new Map(survey.questions.map((q) => [q.id, q]));
 
-  // Process standard questions
+  // Process standard questions (plus legacy historical answers)
   Object.entries(response.answers || {}).forEach(([qid, ans]) => {
-    const q = questionMap.get(qid);
+    const q = questionMap.get(qid) || LEGACY_QUESTION_META[qid];
     if (!q || !q.activityType) return;
 
     // Skip non-activity fields (like demographic / AWT)

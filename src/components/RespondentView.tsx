@@ -224,9 +224,10 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
       id: 'ct-' + Date.now(),
       name: '',
       category,
-      cases: '1',
+      cases: '',
       period: 'Per Day',
-      mins: '15min',
+      mins: '',
+      notes: '',
       departmentCode: activeSection.deptCode || 'general'
     };
     setCustomTasks((prev) => [...prev, newTask]);
@@ -767,16 +768,35 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
         </div>
 
         {/* Questions in this tier */}
-        <div className="space-y-4">
-          {questions.map((q, qIdx) => renderQuestionCard(q, qIdx))}
-        </div>
+        {questions.length > 0 && (
+          <div className="space-y-4">
+            {questions.map((q, qIdx) => renderQuestionCard(q, qIdx))}
+          </div>
+        )}
+
+        {/* Clean Empty Discovery Prompt when no questions & no tasks yet */}
+        {questions.length === 0 && customItems.length === 0 && (
+          <div className="py-6 px-4 rounded-2xl border-2 border-dashed border-slate-300/80 bg-white/70 text-center space-y-2.5">
+            <p className="text-xs text-slate-600 font-medium">
+              មិនទាន់មានសកម្មភាព{tierType === 'core' ? 'ការងារស្នូល' : tierType === 'cas' ? 'ការងារគាំទ្រ' : 'ការងាររដ្ឋបាល'}ក្នុងផ្នែកនេះនៅឡើយទេ
+            </p>
+            <button
+              type="button"
+              onClick={() => handleAddInlineCustomTask(tierType)}
+              className={`inline-flex items-center px-4 py-2 rounded-xl text-white text-xs font-bold transition shadow-sm active:scale-95 cursor-pointer ${colorClasses.btn}`}
+            >
+              <Plus className="w-4 h-4 mr-1.5" />
+              <span>ចុចបន្ថែម{tierType === 'core' ? 'ការងារស្នូល' : tierType === 'cas' ? 'ការងារគាំទ្រ' : 'ការងាររដ្ឋបាល'} និងបំពេញសំនួរចម្លើយ</span>
+            </button>
+          </div>
+        )}
 
         {/* Custom tasks in this tier */}
         {customItems.length > 0 && (
-          <div className="space-y-3 pt-3 border-t border-slate-200/80">
+          <div className={`space-y-3 ${questions.length > 0 ? 'pt-3 border-t border-slate-200/80' : ''}`}>
             <h4 className="text-xs font-bold text-slate-800 uppercase flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-teal-600" />
-              <span>សកម្មភាពបន្ថែមក្នុងប្រភេទនេះ (Added {tierType.toUpperCase()} Tasks)៖</span>
+              <span>បញ្ជីសំនួរចម្លើយ{tierType === 'core' ? 'ការងារស្នូល' : tierType === 'cas' ? 'ការងារគាំទ្រ' : 'ការងាររដ្ឋបាល'} ({customItems.length})៖</span>
             </h4>
             {customItems.map((task, tIdx) => (
               <div
@@ -785,7 +805,7 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-800">
-                    #{tIdx + 1}. សកម្មភាពបន្ថែម
+                    #{tIdx + 1}. សកម្មភាព{tierType === 'core' ? 'ស្នូល' : tierType === 'cas' ? 'គាំទ្រ' : 'រដ្ឋបាល'}
                   </span>
                   <div className="flex items-center gap-2">
                     {onSaveSurvey && (
@@ -813,14 +833,20 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
                   <div className="sm:col-span-2">
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      ឈ្មោះសកម្មភាពការងារ
+                      សំនួរ / ឈ្មោះសកម្មភាពការងារ
                     </label>
                     <input
                       type="text"
                       value={task.name}
                       onChange={(e) => handleUpdateCustomTask(task.id, 'name', e.target.value)}
-                      placeholder="ឧ. ពិនិត្យកំហាប់ឈាម, ជួសជុល..."
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold focus:bg-white"
+                      placeholder={
+                        tierType === 'core'
+                          ? 'ឧ. ពិគ្រោះជំងឺក្រៅ, ជួយសម្រាល, បូមឈាម...'
+                          : tierType === 'cas'
+                            ? 'ឧ. ប្រជុំប្រគល់វេនព្រឹក, សម្អាត IPC, យាមយប់...'
+                            : 'ឧ. កត់សៀវភៅបញ្ជី, បញ្ចូល HO2, ធ្វើរបាយការណ៍ខែ...'
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
                     />
                   </div>
 
@@ -834,12 +860,12 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
                         value={task.cases}
                         onChange={(e) => handleUpdateCustomTask(task.id, 'cases', e.target.value)}
                         placeholder="ចំនួន"
-                        className="w-16 px-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-center font-bold"
+                        className="w-16 px-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-center font-bold focus:bg-white"
                       />
                       <select
                         value={task.period}
                         onChange={(e) => handleUpdateCustomTask(task.id, 'period', e.target.value)}
-                        className="flex-1 px-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                        className="flex-1 px-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white"
                       >
                         <option value="Per Day">/ថ្ងៃ</option>
                         <option value="Per Week">/សប្តាហ៍</option>
@@ -851,19 +877,43 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      រយៈពេល ({tierUnit})
+                      ចម្លើយរយៈពេល ({tierUnit})
                     </label>
                     <input
                       type="text"
                       value={task.mins}
                       onChange={(e) => handleUpdateCustomTask(task.id, 'mins', e.target.value)}
-                      placeholder="ឧ. 15min"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-teal-800"
+                      placeholder="ឧ. 15min ឬ 1h"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-teal-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
                     />
                   </div>
                 </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    ចម្លើយលម្អិត / កំណត់ចំណាំសម្ភាសន៍ (Optional Q&A Notes)
+                  </label>
+                  <input
+                    type="text"
+                    value={task.notes || ''}
+                    onChange={(e) => handleUpdateCustomTask(task.id, 'notes', e.target.value)}
+                    placeholder="សរសេរចម្លើយបន្ថែម ឬការបកស្រាយរបស់បុគ្គលិក..."
+                    className="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                  />
+                </div>
               </div>
             ))}
+
+            <div className="pt-1 flex justify-end">
+              <button
+                type="button"
+                onClick={() => handleAddInlineCustomTask(tierType)}
+                className={`inline-flex items-center px-3 py-1.5 rounded-xl text-white text-xs font-bold transition shadow-2xs active:scale-95 cursor-pointer ${colorClasses.btn}`}
+              >
+                <Plus className="w-3.5 h-3.5 mr-1" />
+                <span>+ បន្ថែម{tierType === 'core' ? 'ការងារស្នូល' : tierType === 'cas' ? 'ការងារគាំទ្រ' : 'ការងាររដ្ឋបាល'}មួយទៀត</span>
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -1048,8 +1098,8 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
                   <Layers className="w-3.5 h-3.5 text-teal-600" />
                   <span>ជ្រើសរើសប្រភេទការងារដើម្បីបំពេញ (Activity Tiers)៖</span>
                 </span>
-                <span className="text-[11px] text-slate-400">
-                  សរុប {sectionQuestions.length} សំណួរ
+                <span className="text-[11px] text-slate-500 font-semibold">
+                  សរុប {sectionQuestions.length + deptCustomTasks.length} សកម្មភាព
                 </span>
               </div>
 
@@ -1077,7 +1127,7 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
                   }`}
                 >
                   <Stethoscope className="w-3.5 h-3.5" />
-                  <span>១. ការងារស្នូល ({coreQuestions.length})</span>
+                  <span>១. ការងារស្នូល ({coreQuestions.length + coreCustomTasks.length})</span>
                 </button>
 
                 <button
@@ -1090,7 +1140,7 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
                   }`}
                 >
                   <Users2 className="w-3.5 h-3.5" />
-                  <span>២. ការងារគាំទ្រ ({casQuestions.length})</span>
+                  <span>២. ការងារគាំទ្រ ({casQuestions.length + casCustomTasks.length})</span>
                 </button>
 
                 <button
@@ -1103,7 +1153,7 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
                   }`}
                 >
                   <FileCheck className="w-3.5 h-3.5" />
-                  <span>៣. ការងាររដ្ឋបាល ({iasQuestions.length})</span>
+                  <span>៣. ការងាររដ្ឋបាល ({iasQuestions.length + iasCustomTasks.length})</span>
                 </button>
               </div>
             </div>

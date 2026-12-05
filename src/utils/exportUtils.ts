@@ -48,6 +48,13 @@ export const exportToExcel = (survey: ResearchSurvey, responses: SurveyResponse[
       }
     });
 
+    // Include any historical / extra answer keys present in the response
+    Object.entries(r.answers || {}).forEach(([k, val]) => {
+      if (rowObj[k] === undefined && val !== undefined && val !== null && val !== '') {
+        rowObj[k] = Array.isArray(val) ? val.join('; ') : val;
+      }
+    });
+
     return rowObj;
   });
 
@@ -82,6 +89,7 @@ export const exportToExcel = (survey: ResearchSurvey, responses: SurveyResponse[
         taskRows.push({
           'Staff_ID': r.staffCode,
           'Staff_Name': r.staffName || '',
+          'Department': t.departmentCode || 'general',
           'Task_No': idx + 1,
           'Task_Name': t.name,
           'Category': t.category.toUpperCase(),
