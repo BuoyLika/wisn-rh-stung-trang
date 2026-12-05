@@ -23,7 +23,6 @@ import {
   Stethoscope, 
   Users2, 
   FileCheck,
-  Layers,
   Save
 } from 'lucide-react';
 
@@ -78,7 +77,6 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
   const [started, setStarted] = useState(initialDraft ? initialDraft.started : false);
   const [consentAgreed, setConsentAgreed] = useState(initialDraft ? initialDraft.consentAgreed : false);
   const [currentSectionIndex, setCurrentSectionIndex] = useState(initialDraft ? initialDraft.currentSectionIndex : 0);
-  const [activeTierTab, setActiveTierTab] = useState<'all' | 'core' | 'cas' | 'ias'>('all');
   const [answers, setAnswers] = useState<Record<string, any>>(
     initialDraft ? { ...defaultAnswers, ...initialDraft.answers } : defaultAnswers
   );
@@ -137,9 +135,8 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
     }
   }, [started]);
 
-  // Reset tier tab and the missing list when section changes
+  // Reset missing list when section changes
   useEffect(() => {
-    setActiveTierTab('all');
     setMissing([]);
   }, [currentSectionIndex]);
 
@@ -318,8 +315,6 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
     const missingList = sectionQuestions.filter((q) => newErrors[q.id]);
     setMissing(missingList);
     if (hasError) {
-      // show every question (a tier tab may hide the empty one), then go to the first empty one
-      setActiveTierTab('all');
       setTimeout(() => scrollToQuestion(missingList[0]?.id), 50);
     }
     return !hasError;
@@ -1090,70 +1085,50 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
             )}
           </div>
 
-          {/* 🌟 Dedicated 3-Tier Activity Filter Tabs (Visible on clinical/operational sections) */}
+          {/* 🌟 Only 3 Action Buttons on all Department Sections (except General) */}
           {!isProfileSection && (
-            <div className="pt-2 border-t border-teal-100/80">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-teal-600" />
-                  <span>ជ្រើសរើសប្រភេទការងារដើម្បីបំពេញ (Activity Tiers)៖</span>
-                </span>
-                <span className="text-[11px] text-slate-500 font-semibold">
-                  សរុប {sectionQuestions.length + deptCustomTasks.length} សកម្មភាព
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="pt-3 border-t border-teal-100/80">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button
                   type="button"
-                  onClick={() => setActiveTierTab('all')}
-                  className={`px-3 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                    activeTierTab === 'all'
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-                  }`}
+                  onClick={() => handleAddInlineCustomTask('core')}
+                  className="px-4 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold transition shadow-md shadow-teal-600/25 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
                 >
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>បង្ហាញទាំងអស់</span>
+                  <Stethoscope className="w-4 h-4 shrink-0" />
+                  <span>១. បន្ថែមការងារស្នូលថ្មី</span>
+                  {(coreQuestions.length + coreCustomTasks.length) > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-white/20 text-[11px] font-black">
+                      {coreQuestions.length + coreCustomTasks.length}
+                    </span>
+                  )}
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setActiveTierTab('core')}
-                  className={`px-3 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                    activeTierTab === 'core'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-600/30'
-                      : 'bg-teal-50/70 text-teal-800 border border-teal-200/80 hover:bg-teal-100'
-                  }`}
+                  onClick={() => handleAddInlineCustomTask('cas')}
+                  className="px-4 py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold transition shadow-md shadow-sky-600/25 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
                 >
-                  <Stethoscope className="w-3.5 h-3.5" />
-                  <span>១. ការងារស្នូល ({coreQuestions.length + coreCustomTasks.length})</span>
+                  <Users2 className="w-4 h-4 shrink-0" />
+                  <span>២. បន្ថែមការងារគាំទ្រ</span>
+                  {(casQuestions.length + casCustomTasks.length) > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-white/20 text-[11px] font-black">
+                      {casQuestions.length + casCustomTasks.length}
+                    </span>
+                  )}
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setActiveTierTab('cas')}
-                  className={`px-3 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                    activeTierTab === 'cas'
-                      ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                      : 'bg-sky-50/70 text-sky-800 border border-sky-200/80 hover:bg-sky-100'
-                  }`}
+                  onClick={() => handleAddInlineCustomTask('ias')}
+                  className="px-4 py-3.5 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-bold transition shadow-md shadow-purple-600/25 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
                 >
-                  <Users2 className="w-3.5 h-3.5" />
-                  <span>២. ការងារគាំទ្រ ({casQuestions.length + casCustomTasks.length})</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTierTab('ias')}
-                  className={`px-3 py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                    activeTierTab === 'ias'
-                      ? 'bg-purple-600 text-white shadow-sm shadow-purple-600/30'
-                      : 'bg-purple-50/70 text-purple-800 border border-purple-200/80 hover:bg-purple-100'
-                  }`}
-                >
-                  <FileCheck className="w-3.5 h-3.5" />
-                  <span>៣. ការងាររដ្ឋបាល ({iasQuestions.length + iasCustomTasks.length})</span>
+                  <FileCheck className="w-4 h-4 shrink-0" />
+                  <span>៣. បន្ថែមការងាររដ្ឋបាលថ្មី</span>
+                  {(iasQuestions.length + iasCustomTasks.length) > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-white/20 text-[11px] font-black">
+                      {iasQuestions.length + iasCustomTasks.length}
+                    </span>
+                  )}
                 </button>
               </div>
             </div>
@@ -1161,7 +1136,7 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
         </div>
 
         {/* ============================================================== */}
-        {/* Profile Section (Non-clinical) */}
+        {/* Profile Section (General / AWT) */}
         {/* ============================================================== */}
         {isProfileSection && (
           <div className="space-y-4">
@@ -1170,12 +1145,12 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
         )}
 
         {/* ============================================================== */}
-        {/* Clinical / Operational Sections (Separated into 3 distinct tiers) */}
+        {/* Department Sections: Show only activities added by the 3 buttons */}
         {/* ============================================================== */}
         {!isProfileSection && (
           <div className="space-y-6">
             {/* TIER 1: ការងារស្នូល (Core Clinical Activities) */}
-            {(activeTierTab === 'all' || activeTierTab === 'core') && (
+            {(coreQuestions.length > 0 || coreCustomTasks.length > 0) && (
               renderTierPanel(
                 'core',
                 '១. ការងារស្នូល (Core Clinical / Service Activities)',
@@ -1194,10 +1169,10 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
             )}
 
             {/* TIER 2: ការងារគាំទ្រទូទៅ (Support Activities / CAS) */}
-            {(activeTierTab === 'all' || activeTierTab === 'cas') && (
+            {(casQuestions.length > 0 || casCustomTasks.length > 0) && (
               renderTierPanel(
                 'cas',
-                '២. ការងារគាំទ្រទូទៅ (Category Allowance Standards - CAS)',
+                '២. ការងារគាំទ្រ (Category Allowance Standards - CAS)',
                 'សកម្មភាពរួមដែលបុគ្គលិកទាំងអស់ក្នុងជំនាញត្រូវធ្វើជាប្រចាំ',
                 'នាទី ក្នុងមួយថ្ងៃ ឬ ក្នុងមួយវេន',
                 <Users2 className="w-5 h-5 text-sky-700" />,
@@ -1213,10 +1188,10 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
             )}
 
             {/* TIER 3: ការងាររដ្ឋបាល និងឯកសារ (Administrative Activities / IAS) */}
-            {(activeTierTab === 'all' || activeTierTab === 'ias') && (
+            {(iasQuestions.length > 0 || iasCustomTasks.length > 0) && (
               renderTierPanel(
                 'ias',
-                '៣. ការងាររដ្ឋបាល និងឯកសារ (Individual Allowance Standards - IAS)',
+                '៣. ការងាររដ្ឋបាល (Individual Allowance Standards - IAS)',
                 'សកម្មភាពកត់ត្រា របាយការណ៍ និងគ្រប់គ្រងស្តុករបស់បុគ្គលិកជាក់លាក់',
                 'នាទី ក្នុងមួយថ្ងៃ ឬ ក្នុងមួយខែ',
                 <FileCheck className="w-5 h-5 text-purple-700" />,
@@ -1232,7 +1207,7 @@ export const RespondentView: React.FC<RespondentViewProps> = ({
             )}
 
             {/* Any remaining un-categorized questions */}
-            {otherQuestions.length > 0 && activeTierTab === 'all' && (
+            {otherQuestions.length > 0 && (
               <div className="space-y-4 pt-4">
                 {otherQuestions.map((q, idx) => renderQuestionCard(q, idx))}
               </div>

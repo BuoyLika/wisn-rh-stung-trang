@@ -1,6 +1,7 @@
 import { ResearchSurvey, SurveyResponse, UserAccount, MergeResult, CustomTaskItem } from '../types';
 import { initialSampleSurvey, sampleMockResponses } from '../data/sampleSurvey';
 import { HO2Indicator, defaultHO2Indicators } from '../data/ho2WorkloadData';
+import { LEGACY_QUESTION_META } from '../data/wisnLegacyMeta';
 import { apiCall, ApiError } from './api';
 import { OFFLINE_MODE } from '../config';
 import { saveAnswersToFolder, saveSurveyConfigToFolder } from './pcFolder';
@@ -11,7 +12,7 @@ import { saveAnswersToFolder, saveSurveyConfigToFolder } from './pcFolder';
 //   - outbox: answers made on this device that are not uploaded yet
 // Both are kept per user, so two people sharing a tablet don't mix.
 
-const SURVEY_STORAGE_KEY = 'wisn_stung_trang_survey_config_v8';
+const SURVEY_STORAGE_KEY = 'wisn_stung_trang_survey_config_v9';
 const HO2_STORAGE_KEY = 'wisn_stung_trang_ho2_indicators_v1';
 const SESSION_KEY = 'wisn_session_v2';
 const cacheKey = (uid: string) => `wisn_responses_cache_v2_${uid}`;
@@ -173,14 +174,21 @@ export const clearInterviewDraft = (): void => removeKey(DRAFT_STORAGE_KEY);
 
 // ---------------------------------------------------------------- survey form + HO2 (shared config)
 
-const isCompleteSurvey = (s: any): boolean =>
-  !!s &&
-  s.sections?.some((x: any) => x.id === 'sec-staff-info') &&
-  s.sections?.some((x: any) => x.id === 'sec-g0-director') &&
-  s.sections?.some((x: any) => x.id === 'sec-g-opd-obgyn') &&
-  s.sections?.some((x: any) => x.id === 'sec-g-eye') &&
-  !s.sections?.some((x: any) => x.id === 'sec-g1-opd-er' && (x.questionIds?.length || 0) >= 20) &&
-  (s.questions?.length || 0) >= 20;
+const isCompleteSurvey = (s: any): boolean => {
+  if (!s || !Array.isArray(s.sections) || !Array.isArray(s.questions)) return false;
+  const hasCoreSections =
+    s.sections.some((x: any) => x.id === 'sec-staff-info') &&
+    s.sections.some((x: any) => x.id === 'sec-g0-director') &&
+    s.sections.some((x: any) => x.id === 'sec-g-opd-obgyn') &&
+    s.sections.some((x: any) => x.id === 'sec-g-eye');
+  const hasLegacyDeptQuestions = s.sections.some(
+    (sec: any) =>
+      sec.id !== 'sec-staff-info' &&
+      Array.isArray(sec.questionIds) &&
+      sec.questionIds.some((qid: string) => qid in LEGACY_QUESTION_META)
+  );
+  return hasCoreSections && !hasLegacyDeptQuestions && s.questions.length >= 20;
+};
 
 export const getSavedSurvey = (): ResearchSurvey => {
   const parsed = readJson<ResearchSurvey | null>(SURVEY_STORAGE_KEY, null);
